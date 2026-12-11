@@ -35,6 +35,16 @@ if ( $comment_snippet !== $active_snippet ) {
 	throw new RuntimeException( 'Simple mode active output mismatch. Expected ' . var_export( $comment_snippet, true ) . ', got ' . var_export( $active_snippet, true ) );
 }
 WP_CLI::log( 'PASS: Simple mode returns the generated comment as active output.' );
+$probe = array(
+	'headers'  => array( 'content-type' => 'text/html; charset=UTF-8' ),
+	'response' => array( 'code' => 200 ),
+	'body'     => "<!DOCTYPE html>\n" . $active_snippet . '<html></html>',
+);
+di_assert( 'found' === doctype_inserter_home_check_status( $probe, $active_snippet ), 'The homepage check finds the generated comment directly after the doctype.' );
+$probe['body'] = '<!DOCTYPE html><html>' . $active_snippet . '</html>';
+di_assert( 'missing' === doctype_inserter_home_check_status( $probe, $active_snippet ), 'The homepage check ignores a matching comment elsewhere in the HTML.' );
+$probe['response']['code'] = 503;
+di_assert( 'error' === doctype_inserter_home_check_status( $probe, $active_snippet ), 'The homepage check rejects an HTTP error response.' );
 update_option( 'doctype_inserter_enabled', 0 );
 di_assert( '' === doctype_inserter_get_active_snippet(), 'The output switch disables insertion without deleting the message.' );
 update_option( 'doctype_inserter_enabled', 1 );

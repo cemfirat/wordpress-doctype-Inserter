@@ -37,6 +37,7 @@ function set_site_transient( $key, $value, $ttl ) { $GLOBALS['cache'] = $value; 
 function delete_site_transient( $key ) { $GLOBALS['cache'] = false; }
 function wp_remote_get( $url, $args ) { ++$GLOBALS['requests']; return $GLOBALS['response']; }
 function wp_remote_retrieve_response_code( $r ) { return $r['response']['code']; }
+function wp_remote_retrieve_header( $r, $key ) { return $r['headers'][ $key ] ?? ''; }
 function wp_remote_retrieve_body( $r ) { return $r['body']; }
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
 function esc_html( $value ) { return htmlspecialchars( $value, ENT_QUOTES, 'UTF-8' ); }
@@ -64,6 +65,21 @@ function same( $expected, $actual, $label ) {
 function output( $html, $snippet = '<!-- test -->' ) {
 	return ( new Doctype_Inserter_Output( $snippet ) )->handle( $html );
 }
+$probe_snippet = '<!-- simple homepage message -->';
+$probe = static function ( $body, $code = 200, $type = 'Text/HTML; charset=UTF-8' ) {
+	return array( 'headers' => array( 'content-type' => $type ), 'response' => array( 'code' => $code ), 'body' => $body );
+};
+$probe_html = output( '<!DOCTYPE html><html></html>', $probe_snippet );
+same( 'found', doctype_inserter_home_check_status( $probe( $probe_html ), $probe_snippet ), 'Detect the produced insertion after the doctype' );
+$probe_preamble = "\xEF\xBB\xBF \n<!-- preamble -->\n<!DoCtYpE html><html>";
+same( 'found', doctype_inserter_home_check_status( $probe( output( $probe_preamble, $probe_snippet ) ), $probe_snippet ), 'Diagnostic follows the writer for a leading BOM and comments' );
+same( 'missing', doctype_inserter_home_check_status( $probe( '<!DOCTYPE html><html>' . $probe_snippet ), $probe_snippet ), 'Ignore the same message elsewhere in the HTML body' );
+same( 'missing', doctype_inserter_home_check_status( $probe( $probe_snippet . '<!DOCTYPE html><html>' ), $probe_snippet ), 'Ignore the same message before the doctype' );
+same( 'missing', doctype_inserter_home_check_status( $probe( '<html>' . $probe_snippet ), $probe_snippet ), 'Require a real leading doctype' );
+same( 'error', doctype_inserter_home_check_status( $probe( $probe_html, 404 ), $probe_snippet ), 'Do not accept an error page with the message' );
+same( 'error', doctype_inserter_home_check_status( $probe( $probe_html, 200, 'text/plain' ), $probe_snippet ), 'Do not accept a non-HTML response' );
+same( 'error', doctype_inserter_home_check_status( new WP_Error( 'http_error' ), $probe_snippet ), 'Treat a failed request as an error' );
+
 $snippet = '<script>const price = "$1 ${2} \\1 \\path";</script>';
 same( "<!DOCTYPE html>\n" . $snippet . '<html>ok</html>', output( '<!DOCTYPE html><html>ok</html>', $snippet ), 'Preserve literal replacement metacharacters' );
 same( "<!doctype HTML>\n0<html></html>", output( '<!doctype HTML><html></html>', '0' ), 'Insert a literal zero' );
