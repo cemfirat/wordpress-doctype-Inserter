@@ -49,7 +49,7 @@ Doctype Inserter only changes ordinary front-end HTML documents with a leading H
 
 The output engine buffers only the document preamble (up to 64 KiB), then streams the remaining response. Pages without an eligible doctype are unchanged.
 
-The **Check home page output** button performs an on-demand request from WordPress to the site's own home page and searches for the active message. Normal page rendering makes no network request.
+The **Check home page output** button makes an on-demand request to the site's home page. On `main`, it checks for the exact active message directly after the doctype in a successful HTML response. The published v1.2.4 ZIP still searches the response for the message without checking its position. The plugin makes no network request during normal page rendering.
 
 ## Updates and privacy
 
@@ -64,7 +64,7 @@ php tests/run.php
 python3 scripts/package.py
 ```
 
-GitHub Actions also runs syntax checks and WordPress integration tests.
+GitHub Actions runs syntax checks, PHP regression tests (7.4, 8.3, 8.4 and 8.5), and packaged installation, update and front-end checks on WordPress 5.8, 7.2 and the latest stable release. WordPress Plugin Check also checks the packaged plugin.
 
 ## Project links
 
