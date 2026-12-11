@@ -77,6 +77,9 @@ jobs:
           - wordpress: '5.8'
             php: '7.4'
             folder: wordpress-doctype-Inserter
+          - wordpress: '7.2'
+            php: '8.3'
+            folder: wordpress-doctype-Inserter-main
           - wordpress: latest
             php: '8.3'
             folder: wordpress-doctype-Inserter-main
@@ -109,6 +112,9 @@ jobs:
           set -euo pipefail
           python3 scripts/package.py
           wp core download --path="$RUNNER_TEMP/wordpress" --version="$WP_VERSION"
+          actual_wp_version=$(wp core version --path="$RUNNER_TEMP/wordpress")
+          printf 'WordPress core version: %s\n' "$actual_wp_version"
+          [[ "$WP_VERSION" == latest || "$actual_wp_version" == "$WP_VERSION" ]]
           wp config create --path="$RUNNER_TEMP/wordpress" --dbname=wordpress --dbuser=root --dbpass=wordpress --dbhost=127.0.0.1:3306
           wp core install --path="$RUNNER_TEMP/wordpress" --url=http://127.0.0.1:8080 --title=Test --admin_user=admin --admin_password=integration-only --admin_email=test@example.com --skip-email
           unzip -q dist/doctype-inserter.zip -d "$RUNNER_TEMP/wordpress/wp-content/plugins"

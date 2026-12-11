@@ -180,9 +180,9 @@ function doctype_inserter_settings_page() {
 		<p>Add a small public message directly after <code>&lt;!DOCTYPE html&gt;</code>. It is invisible in the page layout but readable in View Source.</p>
 
 		<?php if ( 'found' === $check ) : ?>
-			<div class="notice notice-success is-dismissible"><p>The active message was found on the home page.</p></div>
+			<div class="notice notice-success is-dismissible"><p>The active message was found directly after the home page doctype.</p></div>
 		<?php elseif ( 'missing' === $check ) : ?>
-			<div class="notice notice-warning is-dismissible"><p>The active message was not found on the home page. Clear page/CDN caches and check HTML minification.</p></div>
+			<div class="notice notice-warning is-dismissible"><p>The active message was not found directly after the home page doctype. Clear page/CDN caches and check HTML minification.</p></div>
 		<?php elseif ( 'empty' === $check ) : ?>
 			<div class="notice notice-info is-dismissible"><p>There is no active message to check.</p></div>
 		<?php elseif ( 'error' === $check ) : ?>
@@ -247,7 +247,7 @@ function doctype_inserter_settings_page() {
 			<input type="hidden" name="action" value="doctype_inserter_check">
 			<?php wp_nonce_field( 'doctype_inserter_check' ); ?>
 			<?php submit_button( 'Check home page output', 'secondary', 'submit', false ); ?>
-			<span class="description"> Fetches the home page and checks whether the currently active output is present.</span>
+			<span class="description"> Fetches the home page and checks for the currently active output directly after the doctype.</span>
 		</form>
 
 		<hr>
@@ -325,16 +325,23 @@ function doctype_inserter_check_output() {
 				'redirection' => 3,
 			)
 		);
-		if ( is_wp_error( $response ) ) {
-			$status = 'error';
-		} else {
-			$body   = wp_remote_retrieve_body( $response );
-			$status = false !== strpos( $body, $snippet ) ? 'found' : 'missing';
-		}
+		$status = doctype_inserter_home_check_status( $response, $snippet );
 	}
 	$target = add_query_arg( 'doctype-inserter-check', $status, admin_url( 'options-general.php?page=doctype-inserter' ) );
 	wp_safe_redirect( $target );
 	exit;
+}
+
+/** Only successful HTML with the exact insertion counts as a positive check. */
+function doctype_inserter_home_check_status( $response, $snippet ) {
+	if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
+		return 'error';
+	}
+	$content_type = wp_remote_retrieve_header( $response, 'content-type' );
+	if ( ! is_string( $content_type ) || 'text/html' !== strtolower( trim( explode( ';', $content_type, 2 )[0] ) ) ) {
+		return 'error';
+	}
+	return Doctype_Inserter_Output::has_inserted_snippet( wp_remote_retrieve_body( $response ), $snippet ) ? 'found' : 'missing';
 }
 
 /** Link directly from the Plugins screen. */

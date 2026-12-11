@@ -37,6 +37,29 @@ final class Doctype_Inserter_Output {
 		return true;
 	}
 
+	/**
+	 * Locate the end of the document's leading HTML doctype.
+	 *
+	 * @return int|null|false End offset, no match yet, or a parser error.
+	 */
+	private static function doctype_end( $html ) {
+		// Only whitespace, a UTF-8 BOM and comments may precede the document doctype.
+		// Anchoring prevents matching a doctype example inside a script or body.
+		$prefix = substr( $html, 0, self::PREFIX_LIMIT );
+		$match  = preg_match( '~\A(?:\xEF\xBB\xBF)?[\t\n\r\f ]*(?:<!--.*?-->[\t\n\r\f ]*)*<!doctype[\t\n\r\f ]+html(?:[\t\n\r\f ]+[^<>]*)?>~is', $prefix, $matches );
+		return 1 === $match ? strlen( $matches[0] ) : ( false === $match ? false : null );
+	}
+
+	/** Verify the exact snippet at the same position used for insertion. */
+	public static function has_inserted_snippet( $html, $snippet ) {
+		if ( '' === $snippet ) {
+			return false;
+		}
+		$offset   = self::doctype_end( $html );
+		$expected = "\n" . $snippet;
+		return is_int( $offset ) && $expected === substr( $html, $offset, strlen( $expected ) );
+	}
+
 	/** Buffer only the preamble, then pass later chunks through unchanged. */
 	public function handle( $buffer, $phase = PHP_OUTPUT_HANDLER_FINAL ) {
 		if ( $phase & PHP_OUTPUT_HANDLER_CLEAN ) {
@@ -52,17 +75,13 @@ final class Doctype_Inserter_Output {
 			$this->finished = true;
 			return $buffer;
 		}
-		// Only whitespace, a UTF-8 BOM and comments may precede the document doctype.
-		// Anchoring prevents matching a doctype example inside a script or body.
-		$prefix = substr( $buffer, 0, self::PREFIX_LIMIT );
-		$match  = preg_match( '~\A(?:\xEF\xBB\xBF)?[\t\n\r\f ]*(?:<!--.*?-->[\t\n\r\f ]*)*<!doctype[\t\n\r\f ]+html(?:[\t\n\r\f ]+[^<>]*)?>~is', $prefix, $matches );
-		if ( 1 === $match ) {
+		$offset = self::doctype_end( $buffer );
+		if ( is_int( $offset ) ) {
 			$this->finished = true;
-			$offset         = strlen( $matches[0] );
 			// Concatenation preserves $1, backslashes and other replacement metacharacters.
 			return substr( $buffer, 0, $offset ) . "\n" . $this->snippet . substr( $buffer, $offset );
 		}
-		if ( false === $match || strlen( $buffer ) >= self::PREFIX_LIMIT || ( $phase & PHP_OUTPUT_HANDLER_FINAL ) ) {
+		if ( false === $offset || strlen( $buffer ) >= self::PREFIX_LIMIT || ( $phase & PHP_OUTPUT_HANDLER_FINAL ) ) {
 			$this->finished = true;
 			return $buffer;
 		}
